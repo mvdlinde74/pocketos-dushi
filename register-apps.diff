@@ -16,20 +16,20 @@ index d4d773a..d7e60c0 100644
      {"RAM", "Live memory chip", pocket_os_app_icon("RAM"), nullptr,
       ram_update, nullptr, nullptr, nullptr, 0, nullptr, 0, RAM_ACCENT, false},
 diff --git a/src/apps/launcher/vector_icons.h b/src/apps/launcher/vector_icons.h
-index 24793ba..7ee4610 100644
+index 24793ba..8a6c86f 100644
 --- a/src/apps/launcher/vector_icons.h
 +++ b/src/apps/launcher/vector_icons.h
 @@ -30,6 +30,8 @@ inline constexpr IconPath paths[] = {
      {"ANIMATION", "M4 6 L12 6 L12 14 L4 14 Z M12 10 L20 10 L20 18 L12 18 Z M7 18 L7 21 L20 21 M15 3 L20 3 L20 7"},
      {"FOUNTAIN", "M12 21 L12 13 C12 5 5 4 3 10 M12 13 C12 5 19 4 21 10 M12 9 L12 3 M4 15 L4 16 M20 15 L20 16 M7 21 L17 21"},
      {"CONSOLE", "M3 5 L21 5 L21 19 L3 19 Z M6 9 L10 12 L6 15 M12 15 L18 15"},
-+    {"CAMERA", "M3 8 L8 8 L10 5 L14 5 L16 8 L21 8 L21 19 L3 19 Z M12 10 C14.5 10 16 11.5 16 13.5 C16 15.5 14.5 17 12 17 C9.5 17 8 15.5 8 13.5 C8 11.5 9.5 10 12 10 Z"},
++    {"CAMERA", "M5 8 L8 8 L10 5 L14 5 L16 8 L19 8 Q21 8 21 10 L21 18 Q21 20 19 20 L5 20 Q3 20 3 18 L3 10 Q3 8 5 8 Z M12 10 C15 10 16 12 16 14 C16 17 14 18 12 18 C9 18 8 16 8 14 C8 11 10 10 12 10 Z"},
 +    {"DUSHI", "M12 2 L14 10 L22 12 L14 14 L12 22 L10 14 L2 12 L10 10 Z"},
      {"HELLO", "M5 5 L5 19 M5 12 L11 12 M11 5 L11 19 M17 5 L17 14 M17 18 L17 19"},
      {"RAM", "M3 7 L21 7 L21 17 L3 17 Z M6 10 L10 10 L10 14 L6 14 Z M14 10 L18 10 L18 14 L14 14 Z M6 17 L6 20 M10 17 L10 20 M14 17 L14 20 M18 17 L18 20"},
      {"FULLSCREEN", "M3 9 L3 3 L9 3 M15 3 L21 3 L21 9 M21 15 L21 21 L15 21 M9 21 L3 21 L3 15"},
 diff --git a/src/apps/pocket_os_apps.cpp b/src/apps/pocket_os_apps.cpp
-index 19d4d9b..ec6bff6 100644
+index 19d4d9b..bb184b5 100644
 --- a/src/apps/pocket_os_apps.cpp
 +++ b/src/apps/pocket_os_apps.cpp
 @@ -120,6 +120,8 @@ namespace {
@@ -46,7 +46,7 @@ index 19d4d9b..ec6bff6 100644
          {"CONSOLE",0x31c8},
          {"HELLO",0x53f3},
 +        {"DUSHI",0x445f},
-+        {"CAMERA",0x2b4f},
++        {"CAMERA",0xF287},
          {"RAM",0x6352},
          {"FULLSCREEN",0x42ee},
          {"DOMOTICA",0xa366},
@@ -64,7 +64,7 @@ index e1acb15..8eecbcc 100644
  #define POCKET_OS_APP_ANIMATION 1
  #define POCKET_OS_APP_FULLSCREEN 1
 diff --git a/src/platform/atum/interactive/pocketos.html b/src/platform/atum/interactive/pocketos.html
-index c8cb673..0ae7951 100644
+index c8cb673..1e288c5 100644
 --- a/src/platform/atum/interactive/pocketos.html
 +++ b/src/platform/atum/interactive/pocketos.html
 @@ -81,6 +81,7 @@ const screen=$('screen'),ctx=screen.getContext('2d'),image=ctx.createImageData(8
@@ -75,7 +75,7 @@ index c8cb673..0ae7951 100644
  const storage={ready:()=>!!store,read:p=>{const s=store.getItem(prefix+p);return s===null?null:decode(s);},
  write(p,b){try{let total=b.length;for(let i=0;i<store.length;++i){const k=store.key(i);if(k.startsWith(prefix+'apps/')&&k!==prefix+p)total+=Math.ceil(store.getItem(k).length*3/4);}if(total>262144)return false;store.setItem(prefix+p,btoa(Array.from(b,c=>String.fromCharCode(c)).join('')));return true;}catch(_){return false;}}};
  let ac,gain,volume=0.7,sources=new Set(),pcmFrames=0,audioError="",lastPCM=null,peak=0,testTones=0;
-@@ -226,7 +227,65 @@ function coords(e){const r=screen.getBoundingClientRect();return [Math.max(0,Mat
+@@ -226,7 +227,67 @@ function coords(e){const r=screen.getBoundingClientRect();return [Math.max(0,Mat
  function push(d,e,move=false){const item=[d,...coords(e)];if(move&&queue.length&&queue[queue.length-1][0]&&queue[queue.length-1].move)queue.pop();item.move=move;queue.push(item);}
  screen.onpointerdown=e=>{if(!running||pointer!==null)return;screen.focus({preventScroll:true});pointer=e.pointerId;screen.setPointerCapture(pointer);push(true,e);};
  screen.onpointermove=e=>{if(running&&e.pointerId===pointer)push(true,e,true);};
@@ -89,7 +89,9 @@ index c8cb673..0ae7951 100644
 +const camVideo=document.createElement('video');camVideo.muted=true;camVideo.playsInline=true;camVideo.setAttribute('playsinline','');
 +camVideo.style.cssText='position:fixed;object-fit:cover;display:none;pointer-events:none;border-radius:6px;background:#000;z-index:5';
 +document.body.appendChild(camVideo);
-+const camHint=document.createElement('div');camHint.style.cssText='position:fixed;display:none;pointer-events:none;z-index:6;color:#fff;background:rgba(0,0,0,.55);font:600 13px system-ui,sans-serif;padding:4px 8px;border-radius:6px';
++const camHint=document.createElement('div');camHint.style.cssText='position:fixed;display:none;pointer-events:none;z-index:6;color:#fff;background:rgba(10,12,16,.6);font:700 12px system-ui,sans-serif;letter-spacing:.04em;padding:5px 10px;border-radius:999px';
++const camFlash=document.createElement('div');camFlash.style.cssText='position:fixed;pointer-events:none;z-index:7;background:#fff;opacity:0;transition:opacity .35s ease-out;border-radius:6px';document.body.appendChild(camFlash);
++function camFlashNow(){const r=screen.getBoundingClientRect(),sx=r.width/800,sy=r.height/480;Object.assign(camFlash.style,{left:(r.left+CAM.x*sx)+'px',top:(r.top+CAM.y*sy)+'px',width:(CAM.w*sx)+'px',height:(CAM.h*sy)+'px',transition:'none',opacity:'0.95'});requestAnimationFrame(()=>requestAnimationFrame(()=>{camFlash.style.transition='opacity .35s ease-out';camFlash.style.opacity='0';}));}
 +document.body.appendChild(camHint);
 +let camStream=null,camStarting=false,camLive=true,camHoldUntil=0,camFailed=false,camPendingFull=null;const camFull=new Map();
 +const cameraInput=document.createElement('input');cameraInput.type='file';cameraInput.accept='image/*';cameraInput.setAttribute('capture','environment');cameraInput.style.display='none';document.body.appendChild(cameraInput);
@@ -110,7 +112,7 @@ index c8cb673..0ae7951 100644
 + const show=camStream&&camLive&&Date.now()>camHoldUntil;
 + camVideo.style.display=show?'block':'none';
 + if(show)Object.assign(camVideo.style,{left:(r.left+CAM.x*sx)+'px',top:(r.top+CAM.y*sy)+'px',width:(CAM.w*sx)+'px',height:(CAM.h*sy)+'px'});
-+ const hint=camStream?(show?'LIVE':'Tik op de foto voor live beeld'):'';
++ const hint=camStream?(show?'\u25CF LIVE':'Tik hier voor live beeld'):'';
 + camHint.textContent=hint;camHint.style.display=hint?'block':'none';
 + if(hint)Object.assign(camHint.style,{left:(r.left+(CAM.x+10)*sx)+'px',top:(r.top+(CAM.y+10)*sy)+'px'});}
 +function camSel(){try{const v=storage.read('apps/cam_sel.dat');return v&&v.length===1&&v[0]<6?v[0]:-1;}catch(_){return -1;}}
@@ -127,12 +129,12 @@ index c8cb673..0ae7951 100644
 +setInterval(camPlace,120);addEventListener('scroll',camPlace,{passive:true});addEventListener('resize',camPlace);
 +function cameraShutter(e){try{if(!app||app.active()!=='CAMERA')return;const [x,y]=coords(e);
 + const inR=(a,b,w,h)=>x>=a&&x<a+w&&y>=b&&y<b+h;
-+ if(inR(512,60,272,110)){
++ if(inR(590,52,116,116)){
 +  if(camStream&&camVideo.videoWidth){if(!camLive){camLive=true;camPlace();return;}
-+   camSend(camVideo,camVideo.videoWidth,camVideo.videoHeight);camFullFrom(camVideo,camVideo.videoWidth,camVideo.videoHeight).then(b=>{camPendingFull=b;});camHoldUntil=Date.now()+1600;camPlace();}
++   camFlashNow();camSend(camVideo,camVideo.videoWidth,camVideo.videoHeight);camFullFrom(camVideo,camVideo.videoWidth,camVideo.videoHeight).then(b=>{camPendingFull=b;});camHoldUntil=Date.now()+1600;camPlace();}
 +  else{cameraInput.value='';cameraInput.click();}
-+ }else if(inR(656,280,128,64)){camLive=false;camPlace();camSave();}
-+ else if(inR(512,190,272,154)){camLive=false;camPlace();}
++ }else if(inR(652,342,124,50)){camLive=false;camPlace();camSave();}
++ else if(inR(516,192,264,204)){camLive=false;camPlace();}
 + else if(inR(CAM.x,CAM.y,CAM.w,CAM.h)){camLive=true;camHoldUntil=0;camPlace();}
 +}catch(_){}}
 +cameraInput.onchange=async()=>{const f=cameraInput.files&&cameraInput.files[0];if(!f)return;try{
