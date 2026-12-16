@@ -1,0 +1,158 @@
+diff --git a/src/apps/catalogue.cpp b/src/apps/catalogue.cpp
+index d4d773a..d7e60c0 100644
+--- a/src/apps/catalogue.cpp
++++ b/src/apps/catalogue.cpp
+@@ -117,6 +117,12 @@ static PocketOSApp APPS[] = {
+ #if POCKET_OS_APP_HELLO
+     POCKET_OS_HELLO_WORLD_CATALOGUE_ENTRY,
+ #endif
++#if POCKET_OS_APP_CAMERA
++    POCKET_OS_CAMERA_CATALOGUE_ENTRY,
++#endif
++#if POCKET_OS_APP_DUSHI
++    POCKET_OS_DUSHI_CATALOGUE_ENTRY,
++#endif
+ #if POCKET_OS_APP_RAM
+     {"RAM", "Live memory chip", pocket_os_app_icon("RAM"), nullptr,
+      ram_update, nullptr, nullptr, nullptr, 0, nullptr, 0, RAM_ACCENT, false},
+diff --git a/src/apps/launcher/vector_icons.h b/src/apps/launcher/vector_icons.h
+index 24793ba..7ee4610 100644
+--- a/src/apps/launcher/vector_icons.h
++++ b/src/apps/launcher/vector_icons.h
+@@ -30,6 +30,8 @@ inline constexpr IconPath paths[] = {
+     {"ANIMATION", "M4 6 L12 6 L12 14 L4 14 Z M12 10 L20 10 L20 18 L12 18 Z M7 18 L7 21 L20 21 M15 3 L20 3 L20 7"},
+     {"FOUNTAIN", "M12 21 L12 13 C12 5 5 4 3 10 M12 13 C12 5 19 4 21 10 M12 9 L12 3 M4 15 L4 16 M20 15 L20 16 M7 21 L17 21"},
+     {"CONSOLE", "M3 5 L21 5 L21 19 L3 19 Z M6 9 L10 12 L6 15 M12 15 L18 15"},
++    {"CAMERA", "M3 8 L8 8 L10 5 L14 5 L16 8 L21 8 L21 19 L3 19 Z M12 10 C14.5 10 16 11.5 16 13.5 C16 15.5 14.5 17 12 17 C9.5 17 8 15.5 8 13.5 C8 11.5 9.5 10 12 10 Z"},
++    {"DUSHI", "M12 2 L14 10 L22 12 L14 14 L12 22 L10 14 L2 12 L10 10 Z"},
+     {"HELLO", "M5 5 L5 19 M5 12 L11 12 M11 5 L11 19 M17 5 L17 14 M17 18 L17 19"},
+     {"RAM", "M3 7 L21 7 L21 17 L3 17 Z M6 10 L10 10 L10 14 L6 14 Z M14 10 L18 10 L18 14 L14 14 Z M6 17 L6 20 M10 17 L10 20 M14 17 L14 20 M18 17 L18 20"},
+     {"FULLSCREEN", "M3 9 L3 3 L9 3 M15 3 L21 3 L21 9 M21 15 L21 21 L15 21 M9 21 L3 21 L3 15"},
+diff --git a/src/apps/pocket_os_apps.cpp b/src/apps/pocket_os_apps.cpp
+index 19d4d9b..ec6bff6 100644
+--- a/src/apps/pocket_os_apps.cpp
++++ b/src/apps/pocket_os_apps.cpp
+@@ -120,6 +120,8 @@ namespace {
+ #include "apps/animation/animation.cpp"
+ #include "apps/fountain/fountain.cpp"
+ #include "apps/hello_world/hello_world.cpp"
++#include "apps/dushi/dushi.cpp"
++#include "apps/camera/camera.cpp"
+ #include "apps/ram/ram.cpp"
+ #include "apps/fullscreen/fullscreen.cpp"
+ #include "apps/domotica/domotica.cpp"
+@@ -164,6 +166,8 @@ PocketOSApp* pocket_os_default_apps(size_t& count) {
+         {"FOUNTAIN",0x3455},
+         {"CONSOLE",0x31c8},
+         {"HELLO",0x53f3},
++        {"DUSHI",0x445f},
++        {"CAMERA",0x2b4f},
+         {"RAM",0x6352},
+         {"FULLSCREEN",0x42ee},
+         {"DOMOTICA",0xa366},
+diff --git a/src/platform/atum/interactive/pocket_os_settings.h b/src/platform/atum/interactive/pocket_os_settings.h
+index e1acb15..8eecbcc 100644
+--- a/src/platform/atum/interactive/pocket_os_settings.h
++++ b/src/platform/atum/interactive/pocket_os_settings.h
+@@ -20,6 +20,8 @@
+ #define POCKET_OS_APP_THEME 1
+ #define POCKET_OS_APP_FOUNTAIN 1
+ #define POCKET_OS_APP_HELLO 1
++#define POCKET_OS_APP_DUSHI 1
++#define POCKET_OS_APP_CAMERA 1
+ #define POCKET_OS_APP_TODO 1
+ #define POCKET_OS_APP_ANIMATION 1
+ #define POCKET_OS_APP_FULLSCREEN 1
+diff --git a/src/platform/atum/interactive/pocketos.html b/src/platform/atum/interactive/pocketos.html
+index c8cb673..ebe0da0 100644
+--- a/src/platform/atum/interactive/pocketos.html
++++ b/src/platform/atum/interactive/pocketos.html
+@@ -81,6 +81,7 @@ const screen=$('screen'),ctx=screen.getContext('2d'),image=ctx.createImageData(8
+ const prefix='pocketos.interactive.v1:';
+ let store=null;
+ try{const candidate=window.localStorage;candidate.setItem(prefix+'probe','1');candidate.removeItem(prefix+'probe');store=candidate;}catch(_){}
++if(!store){const m=new Map();store={get length(){return m.size;},key:i=>[...m.keys()][i]??null,getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>{m.set(k,String(v));},removeItem:k=>{m.delete(k);}};window.pocketMemoryStore=true;}
+ const storage={ready:()=>!!store,read:p=>{const s=store.getItem(prefix+p);return s===null?null:decode(s);},
+ write(p,b){try{let total=b.length;for(let i=0;i<store.length;++i){const k=store.key(i);if(k.startsWith(prefix+'apps/')&&k!==prefix+p)total+=Math.ceil(store.getItem(k).length*3/4);}if(total>262144)return false;store.setItem(prefix+p,btoa(Array.from(b,c=>String.fromCharCode(c)).join('')));return true;}catch(_){return false;}}};
+ let ac,gain,volume=0.7,sources=new Set(),pcmFrames=0,audioError="",lastPCM=null,peak=0,testTones=0;
+@@ -226,7 +227,53 @@ function coords(e){const r=screen.getBoundingClientRect();return [Math.max(0,Mat
+ function push(d,e,move=false){const item=[d,...coords(e)];if(move&&queue.length&&queue[queue.length-1][0]&&queue[queue.length-1].move)queue.pop();item.move=move;queue.push(item);}
+ screen.onpointerdown=e=>{if(!running||pointer!==null)return;screen.focus({preventScroll:true});pointer=e.pointerId;screen.setPointerCapture(pointer);push(true,e);};
+ screen.onpointermove=e=>{if(running&&e.pointerId===pointer)push(true,e,true);};
+-function release(e){if(e.pointerId!==pointer)return;push(true,e,true);push(false,e);pointer=null;}
++function release(e){if(e.pointerId!==pointer)return;push(true,e,true);push(false,e);pointer=null;cameraShutter(e);}
++// CAMERA app bridge (Team Dushi PoC). Live view: a <video> laid over the
++// guest's preview rectangle when the browser allows getUserMedia (Chrome on
++// HTTPS). Otherwise the shutter falls back to the phone's photo picker.
++// Captured frames reach the guest as 160x120 RGB565 in apps/cam_inbox.raw.
++const CAM={x:16,y:52,w:480,h:360};
++const camVideo=document.createElement('video');camVideo.muted=true;camVideo.playsInline=true;camVideo.setAttribute('playsinline','');
++camVideo.style.cssText='position:fixed;object-fit:cover;display:none;pointer-events:none;border-radius:6px;background:#000;z-index:5';
++document.body.appendChild(camVideo);
++const camHint=document.createElement('div');camHint.style.cssText='position:fixed;display:none;pointer-events:none;z-index:6;color:#fff;background:rgba(0,0,0,.55);font:600 13px system-ui,sans-serif;padding:4px 8px;border-radius:6px';
++document.body.appendChild(camHint);
++let camStream=null,camStarting=false,camLive=true,camHoldUntil=0,camFailed=false;
++const cameraInput=document.createElement('input');cameraInput.type='file';cameraInput.accept='image/*';cameraInput.setAttribute('capture','environment');cameraInput.style.display='none';document.body.appendChild(cameraInput);
++function camSend(source,sw,sh){const W=160,H=120,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
++ const r=Math.max(W/sw,H/sh),w=sw*r,h=sh*r;g.drawImage(source,(W-w)/2,(H-h)/2,w,h);
++ const d=g.getImageData(0,0,W,H).data,out=new Uint8Array(W*H*2);
++ for(let i=0,j=0;i<d.length;i+=4,j+=2){const v=((d[i]&248)<<8)|((d[i+1]&252)<<3)|(d[i+2]>>3);out[j]=v&255;out[j+1]=v>>8;}
++ return storage.write('apps/cam_inbox.raw',out);}
++async function camStart(){if(camStream||camStarting||camFailed)return;camStarting=true;
++ try{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw Error('no camera API');
++  camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480}},audio:false});
++  camVideo.srcObject=camStream;await camVideo.play().catch(()=>{});
++ }catch(err){camFailed=true;console.log('camera live view unavailable: '+err.message);}finally{camStarting=false;}}
++function camStop(){if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null;camVideo.srcObject=null;}camFailed=false;camVideo.style.display='none';camHint.style.display='none';}
++function camPlace(){let active=false;try{active=!!app&&running&&app.active()==='CAMERA';}catch(_){}
++ if(!active){if(camStream||camFailed)camStop();camLive=true;return;}
++ camStart();const r=screen.getBoundingClientRect(),sx=r.width/800,sy=r.height/480;
++ const show=camStream&&camLive&&Date.now()>camHoldUntil;
++ camVideo.style.display=show?'block':'none';
++ if(show)Object.assign(camVideo.style,{left:(r.left+CAM.x*sx)+'px',top:(r.top+CAM.y*sy)+'px',width:(CAM.w*sx)+'px',height:(CAM.h*sy)+'px'});
++ const hint=camStream?(show?'LIVE':'Tik op de foto voor live beeld'):'';
++ camHint.textContent=hint;camHint.style.display=hint?'block':'none';
++ if(hint)Object.assign(camHint.style,{left:(r.left+(CAM.x+10)*sx)+'px',top:(r.top+(CAM.y+10)*sy)+'px'});}
++setInterval(camPlace,120);addEventListener('scroll',camPlace,{passive:true});addEventListener('resize',camPlace);
++function cameraShutter(e){try{if(!app||app.active()!=='CAMERA')return;const [x,y]=coords(e);
++ const inR=(a,b,w,h)=>x>=a&&x<a+w&&y>=b&&y<b+h;
++ if(inR(512,60,272,110)){
++  if(camStream&&camVideo.videoWidth){if(!camLive){camLive=true;camPlace();return;}
++   camSend(camVideo,camVideo.videoWidth,camVideo.videoHeight);camHoldUntil=Date.now()+1600;camPlace();}
++  else{cameraInput.value='';cameraInput.click();}
++ }else if(inR(512,190,272,154)){camLive=false;camPlace();}
++ else if(inR(CAM.x,CAM.y,CAM.w,CAM.h)){camLive=true;camHoldUntil=0;camPlace();}
++}catch(_){}}
++cameraInput.onchange=async()=>{const f=cameraInput.files&&cameraInput.files[0];if(!f)return;try{
++ const url=URL.createObjectURL(f);const img=new Image();await new Promise((ok,bad)=>{img.onload=ok;img.onerror=bad;img.src=url;});
++ camSend(img,img.naturalWidth,img.naturalHeight);URL.revokeObjectURL(url);
++}catch(err){console.log('camera: '+err.message);}};
+ function cancelInput(){queue=[];pointer=null;releaseKeys();if(app)app.touch(false,0,0);}
+ screen.onpointerup=release;
+ screen.onpointercancel=()=>cancelInput();
+diff --git a/src/pocketos/settings.h b/src/pocketos/settings.h
+index f098a66..d9e8cb5 100644
+--- a/src/pocketos/settings.h
++++ b/src/pocketos/settings.h
+@@ -220,6 +220,12 @@
+ #ifndef POCKET_OS_APP_CONSOLE
+ #define POCKET_OS_APP_CONSOLE 0
+ #endif
++#ifndef POCKET_OS_APP_CAMERA
++#define POCKET_OS_APP_CAMERA 0
++#endif
++#ifndef POCKET_OS_APP_DUSHI
++#define POCKET_OS_APP_DUSHI 0
++#endif
+ #ifndef POCKET_OS_APP_HELLO
+ #define POCKET_OS_APP_HELLO 0
+ #endif
+@@ -293,7 +299,7 @@
+       POCKET_OS_APP_AIR || POCKET_OS_APP_PERF || POCKET_OS_APP_REGISTRY || \
+       POCKET_OS_APP_LOG || POCKET_OS_APP_APPMGR || POCKET_OS_APP_THEME || \
+       POCKET_OS_APP_ANIMATION || POCKET_OS_APP_FOUNTAIN || \
+-      POCKET_OS_APP_CONSOLE || POCKET_OS_APP_HELLO || POCKET_OS_APP_RAM || \
++      POCKET_OS_APP_CONSOLE || POCKET_OS_APP_HELLO || POCKET_OS_APP_DUSHI || POCKET_OS_APP_CAMERA || POCKET_OS_APP_RAM || \
+       POCKET_OS_APP_FLAPPY || POCKET_OS_APP_GROVEGUARD || \
+       POCKET_OS_APP_DOMOTICA || \
+       POCKET_OS_APP_APPSTORE || POCKET_OS_APP_FULLSCREEN || \
