@@ -20,6 +20,7 @@ static bool CAM_USED[CAM_SLOTS];
 static int CAM_CURRENT = -1;
 static uint32_t CAM_LAST_POLL = 0;
 static const char* CAM_MESSAGE = "";
+static int CAM_SEL_WRITTEN = -2;
 static const PocketOSSurface CAM_SURFACE = {PocketOSSurfaceFormat::RGB565, CAM_W, CAM_H,
                                             CAM_BYTES, CAM_PIXELS};
 static const PocketOSImage CAM_IMAGE = {PocketOSImageType::RGB565, &CAM_SURFACE};
@@ -51,6 +52,7 @@ static void cam_scan(PocketOSAppContext& c) {
 
 static void camera_init(PocketOSAppContext& c) {
     CAM_MESSAGE = "";
+    CAM_SEL_WRITTEN = -2;
     cam_scan(c);
 }
 
@@ -106,7 +108,12 @@ static void camera_update(PocketOSAppContext& c) {
     const int half = (CAM_RW - 16) / 2;
     c.gui_button(CAM_RX, CAM_NAV_Y, half, CAM_NAV_H, "<", false, false);
     c.gui_button(CAM_RX + half + 16, CAM_NAV_Y, half, CAM_NAV_H, ">", false, false);
-    c.gui_button(CAM_RX, CAM_DEL_Y, CAM_RW, CAM_DEL_H, "WISSEN", false, false);
+    c.gui_button(CAM_RX, CAM_DEL_Y, half, CAM_DEL_H, "WISSEN", false, false);
+    c.gui_button(CAM_RX + half + 16, CAM_DEL_Y, half, CAM_DEL_H, "BEWAREN", false, false);
+    if (CAM_SEL_WRITTEN != CAM_CURRENT) {   // tell the host which photo is shown
+        const uint8_t sel = uint8_t(CAM_CURRENT < 0 ? 255 : CAM_CURRENT);
+        if (c.write_file("apps/cam_sel.dat", &sel, 1)) CAM_SEL_WRITTEN = CAM_CURRENT;
+    }
     char line[32] = "Foto 0 van 0 (max 6)";
     if (CAM_CURRENT >= 0) {
         int idx = 0; for (int s = 0; s <= CAM_CURRENT; ++s) idx += CAM_USED[s];
@@ -130,7 +137,11 @@ static bool camera_event(PocketOSAppContext& c, const PocketOSEvent& e) {
     }
     if (cam_hit(e, CAM_RX, CAM_NAV_Y, half, CAM_NAV_H)) { cam_step(c, -1); CAM_MESSAGE = ""; return true; }
     if (cam_hit(e, CAM_RX + half + 16, CAM_NAV_Y, half, CAM_NAV_H)) { cam_step(c, 1); CAM_MESSAGE = ""; return true; }
-    if (cam_hit(e, CAM_RX, CAM_DEL_Y, CAM_RW, CAM_DEL_H) && CAM_CURRENT >= 0) {
+    if (cam_hit(e, CAM_RX + half + 16, CAM_DEL_Y, half, CAM_DEL_H)) {
+        CAM_MESSAGE = CAM_CURRENT >= 0 ? "Bewaard in Downloads" : "Nog geen foto";  // host saves
+        return true;
+    }
+    if (cam_hit(e, CAM_RX, CAM_DEL_Y, half, CAM_DEL_H) && CAM_CURRENT >= 0) {
         char name[16]; cam_slot_name(CAM_CURRENT, name);
         c.write_file(name, CAM_SCRATCH, 0);
         CAM_USED[CAM_CURRENT] = false;

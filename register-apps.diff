@@ -64,7 +64,7 @@ index e1acb15..8eecbcc 100644
  #define POCKET_OS_APP_ANIMATION 1
  #define POCKET_OS_APP_FULLSCREEN 1
 diff --git a/src/platform/atum/interactive/pocketos.html b/src/platform/atum/interactive/pocketos.html
-index c8cb673..ebe0da0 100644
+index c8cb673..0ae7951 100644
 --- a/src/platform/atum/interactive/pocketos.html
 +++ b/src/platform/atum/interactive/pocketos.html
 @@ -81,6 +81,7 @@ const screen=$('screen'),ctx=screen.getContext('2d'),image=ctx.createImageData(8
@@ -75,7 +75,7 @@ index c8cb673..ebe0da0 100644
  const storage={ready:()=>!!store,read:p=>{const s=store.getItem(prefix+p);return s===null?null:decode(s);},
  write(p,b){try{let total=b.length;for(let i=0;i<store.length;++i){const k=store.key(i);if(k.startsWith(prefix+'apps/')&&k!==prefix+p)total+=Math.ceil(store.getItem(k).length*3/4);}if(total>262144)return false;store.setItem(prefix+p,btoa(Array.from(b,c=>String.fromCharCode(c)).join('')));return true;}catch(_){return false;}}};
  let ac,gain,volume=0.7,sources=new Set(),pcmFrames=0,audioError="",lastPCM=null,peak=0,testTones=0;
-@@ -226,7 +227,53 @@ function coords(e){const r=screen.getBoundingClientRect();return [Math.max(0,Mat
+@@ -226,7 +227,65 @@ function coords(e){const r=screen.getBoundingClientRect();return [Math.max(0,Mat
  function push(d,e,move=false){const item=[d,...coords(e)];if(move&&queue.length&&queue[queue.length-1][0]&&queue[queue.length-1].move)queue.pop();item.move=move;queue.push(item);}
  screen.onpointerdown=e=>{if(!running||pointer!==null)return;screen.focus({preventScroll:true});pointer=e.pointerId;screen.setPointerCapture(pointer);push(true,e);};
  screen.onpointermove=e=>{if(running&&e.pointerId===pointer)push(true,e,true);};
@@ -91,7 +91,7 @@ index c8cb673..ebe0da0 100644
 +document.body.appendChild(camVideo);
 +const camHint=document.createElement('div');camHint.style.cssText='position:fixed;display:none;pointer-events:none;z-index:6;color:#fff;background:rgba(0,0,0,.55);font:600 13px system-ui,sans-serif;padding:4px 8px;border-radius:6px';
 +document.body.appendChild(camHint);
-+let camStream=null,camStarting=false,camLive=true,camHoldUntil=0,camFailed=false;
++let camStream=null,camStarting=false,camLive=true,camHoldUntil=0,camFailed=false,camPendingFull=null;const camFull=new Map();
 +const cameraInput=document.createElement('input');cameraInput.type='file';cameraInput.accept='image/*';cameraInput.setAttribute('capture','environment');cameraInput.style.display='none';document.body.appendChild(cameraInput);
 +function camSend(source,sw,sh){const W=160,H=120,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
 + const r=Math.max(W/sw,H/sh),w=sw*r,h=sh*r;g.drawImage(source,(W-w)/2,(H-h)/2,w,h);
@@ -113,19 +113,31 @@ index c8cb673..ebe0da0 100644
 + const hint=camStream?(show?'LIVE':'Tik op de foto voor live beeld'):'';
 + camHint.textContent=hint;camHint.style.display=hint?'block':'none';
 + if(hint)Object.assign(camHint.style,{left:(r.left+(CAM.x+10)*sx)+'px',top:(r.top+(CAM.y+10)*sy)+'px'});}
++function camSel(){try{const v=storage.read('apps/cam_sel.dat');return v&&v.length===1&&v[0]<6?v[0]:-1;}catch(_){return -1;}}
++function camAdopt(){if(!camPendingFull)return;const inbox=storage.read('apps/cam_inbox.raw');if(inbox&&inbox.length)return;const s=camSel();if(s>=0){camFull.set(s,camPendingFull);camPendingFull=null;}}
++function camFullFrom(source,sw,sh){const cv=document.createElement('canvas');const k=Math.min(1,1600/Math.max(sw,sh));cv.width=Math.round(sw*k);cv.height=Math.round(sh*k);cv.getContext('2d').drawImage(source,0,0,cv.width,cv.height);return new Promise(ok=>cv.toBlob(ok,'image/jpeg',0.9));}
++function camSmallBlob(){const s=camSel();if(s<0)return Promise.resolve(null);const raw=storage.read('apps/cam'+s+'.raw');if(!raw||raw.length!==38400)return Promise.resolve(null);
++ const W=160,H=120,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d'),im=g.createImageData(W,H);
++ for(let i=0,j=0;j<raw.length;i+=4,j+=2){const v=raw[j]|(raw[j+1]<<8);im.data[i]=(v>>8)&248;im.data[i+1]=(v>>3)&252;im.data[i+2]=(v<<3)&248;im.data[i+3]=255;}
++ g.putImageData(im,0,0);const big=document.createElement('canvas');big.width=640;big.height=480;const bg=big.getContext('2d');bg.imageSmoothingEnabled=false;bg.drawImage(cv,0,0,640,480);return new Promise(ok=>big.toBlob(ok,'image/png'));}
++async function camSave(){const s=camSel();if(s<0)return;let blob=camFull.get(s)||null,ext='jpg';if(!blob){blob=await camSmallBlob();ext='png';}if(!blob)return;
++ const d=new Date(),p=n=>String(n).padStart(2,'0');const a=document.createElement('a');a.href=URL.createObjectURL(blob);
++ a.download='PocketOS_'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())+'.'+ext;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
++setInterval(camAdopt,300);
 +setInterval(camPlace,120);addEventListener('scroll',camPlace,{passive:true});addEventListener('resize',camPlace);
 +function cameraShutter(e){try{if(!app||app.active()!=='CAMERA')return;const [x,y]=coords(e);
 + const inR=(a,b,w,h)=>x>=a&&x<a+w&&y>=b&&y<b+h;
 + if(inR(512,60,272,110)){
 +  if(camStream&&camVideo.videoWidth){if(!camLive){camLive=true;camPlace();return;}
-+   camSend(camVideo,camVideo.videoWidth,camVideo.videoHeight);camHoldUntil=Date.now()+1600;camPlace();}
++   camSend(camVideo,camVideo.videoWidth,camVideo.videoHeight);camFullFrom(camVideo,camVideo.videoWidth,camVideo.videoHeight).then(b=>{camPendingFull=b;});camHoldUntil=Date.now()+1600;camPlace();}
 +  else{cameraInput.value='';cameraInput.click();}
-+ }else if(inR(512,190,272,154)){camLive=false;camPlace();}
++ }else if(inR(656,280,128,64)){camLive=false;camPlace();camSave();}
++ else if(inR(512,190,272,154)){camLive=false;camPlace();}
 + else if(inR(CAM.x,CAM.y,CAM.w,CAM.h)){camLive=true;camHoldUntil=0;camPlace();}
 +}catch(_){}}
 +cameraInput.onchange=async()=>{const f=cameraInput.files&&cameraInput.files[0];if(!f)return;try{
 + const url=URL.createObjectURL(f);const img=new Image();await new Promise((ok,bad)=>{img.onload=ok;img.onerror=bad;img.src=url;});
-+ camSend(img,img.naturalWidth,img.naturalHeight);URL.revokeObjectURL(url);
++ camSend(img,img.naturalWidth,img.naturalHeight);camPendingFull=f;URL.revokeObjectURL(url);
 +}catch(err){console.log('camera: '+err.message);}};
  function cancelInput(){queue=[];pointer=null;releaseKeys();if(app)app.touch(false,0,0);}
  screen.onpointerup=release;
