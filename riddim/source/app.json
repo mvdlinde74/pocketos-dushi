@@ -1,0 +1,9 @@
+{
+  "id": "mvdlinde74-two-islands-riddim",
+  "name": "Two Islands Riddim",
+  "description": "A visual step sequencer for two islands: Aruba and Jamaica share one 16-step grid. Tap steps, set tempo and trade wind swing, and watch every hit ripple. No audio in this format: you see the riddim.",
+  "version": "1.0.0",
+  "author": "mvdlinde74 (Team Dushi) with Team PocketOS",
+  "license": "MIT",
+  "format": "raith-web-v1"
+}
