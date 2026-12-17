@@ -425,12 +425,18 @@ const BX = [12, 140, 216, 292, 428, 616], BW = [120, 68, 68, 128, 180, 172];
 const LANE_NAMES = ["TAMBU", "WIRI", "DROP", "SKANK"];
 const LANE_WORDS = ["BOEM", "TSJIK", "BA-DUM", "TAK"];
 const WINDS = [[0, "KALM"], [0.18, "BRIES"], [0.34, "PASAAT"]];
+// [button name, TAMBU, WIRI, DROP, SKANK, tempo (0 = keep), wind]
+// Patterns are simple, original grids in the feel of each style.
 const PRESETS = [
-  ["TWO ISLANDS", ["x..x..x.x..x..x.", "x.x.x.x.x.x.x.x.", "........x.......", "....x.......x..."]],
-  ["TAMBU", ["x..x..x...x.x...", "x.xxx.xxx.xxx.xx", "................", "................"]],
-  ["ONE DROP", ["................", "..x...x...x...x.", "........x.......", "....x.......x..."]],
-  ["STEPPERS", ["x...x...x...x...", "..x...x...x...x.", "x...x...x...x...", "....x.......x..."]],
-  ["LEEG", ["................", "................", "................", "................"]],
+  ["TWO ISLANDS", ["x..x..x.x..x..x.", "x.x.x.x.x.x.x.x.", "........x.......", "....x.......x..."], 96, 1],
+  ["IRIE DROP", ["........x.......", "x.x.x.x.x.x.x.x.", "........x.......", "....x.......x..."], 76, 2],
+  ["YARD SHAKE", ["....x.......x...", "..x...x...x...x.", "x......xx.......", "x..x..x...x.x..."], 100, 0],
+  ["DEMBOW DUSHI", ["...x..x....x..x.", "x.x.x.x.x.x.x.x.", "x...x...x...x...", "......x.......x."], 92, 0],
+  ["CLAVE CALOR", ["...x..x....x..x.", "..x...x...x...x.", "x...x...x...x...", "x..x..x...x.x..."], 96, 0],
+  ["COMBINA 297", ["x..x..x.x..x..x.", "x.xxx.xxx.xxx.xx", "x...x...x...x...", "..x...x...x...x."], 124, 0],
+  ["TAMBU NIGHT", ["x..x..x...x.x...", "x.xxx.xxx.xxx.xx", "................", "................"], 0, 1],
+  ["STEPPERS", ["x...x...x...x...", "..x...x...x...x.", "x...x...x...x...", "....x.......x..."], 84, 1],
+  ["SCHONE LEI", ["................", "................", "................", "................"], 0, -1],
 ];
 
 let gpu, cell = [], playing = true, bpm = 96, wind = 1, preset = 0;
@@ -454,8 +460,10 @@ const LANE_RGBA = [rgba(80, 230, 235, 255), rgba(250, 225, 170, 255), rgba(70, 2
 
 function loadPreset(i) {
   preset = i;
-  const rows = PRESETS[i][1];
-  for (let l = 0; l < LANES; l++) for (let s = 0; s < STEPS; s++) cell[l][s] = rows[l][s] === "x";
+  const p = PRESETS[i];
+  for (let l = 0; l < LANES; l++) for (let s = 0; s < STEPS; s++) cell[l][s] = p[1][l][s] === "x";
+  if (p[2]) bpm = p[2];
+  if (p[3] >= 0) wind = p[3];
 }
 
 // ---- timing -----------------------------------------------------------------
